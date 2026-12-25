@@ -59,10 +59,6 @@ print("Original MSE (1,1): ", mse(dat, "GPA", "SAT", lin, params=(a,b)))
 
 """
 optimization - aka cool shit
-1. train-test split -
-2. optimize_manual
-3. optimize_grad
-4. autograd_funct
 """
 test = dat.sample(frac = .2, random_state = 43)
 train = dat.drop(index = test.index)
@@ -78,17 +74,15 @@ def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr
     # find optimal params
     params = [1,1]
 
+    n = dat[id].size
     da = math.inf
     db = math.inf
     it = 1
     while it <= st_step_lim and math.sqrt(da**2 + db**2) > st_gr_vec:
         # calculate gradients of loss function with respect to parameters
-        da = 0
-        db = 0
-        n = dat[id].size
-        for i, o in zip(dat[id], dat[od]):
-            da += (2/n)*(params[0] + params[1]*i - o)
-            db += (2*i/n)*(params[0] + params[1]*i - o)
+        # newly vectorized
+        da = (2/n)*(params[0] + params[1]*dat[id] - dat[od]).sum()
+        db = ((2*dat[id]/n)*(params[0] + params[1]*dat[id] - dat[od])).sum()
 
         # modify parameters accordingly
         params[0] = params[0] - da * alpha
@@ -142,7 +136,7 @@ def optimize_hyper_alpha(dat, id, od):
     return least_iter
     
 
-optimize_hyper_alpha(train, "GPA", "SAT")
+# optimize_hyper_alpha(train, "GPA", "SAT")
 
 
 
