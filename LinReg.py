@@ -1,0 +1,165 @@
+import math
+import random
+import numpy as np
+import matplotlib.pyplot as plt
+import pandas as pd
+
+# load data
+dat = pd.read_csv("1.01. Simple linear regression.csv");
+# print(dat)
+
+plt.scatter(dat["GPA"], dat["SAT"])
+
+"""
+linear characterization function a + bi
+params = (a,b)
+"""
+def lin(i, params=(1,1)):
+    # num params =/= funct params
+    if (len(params) != 2):
+        raise Exception("# params given =/= # funct params")
+
+    return params[0] + params[1] * i;
+
+"""
+dat = dataframe to operate on
+id = label for input data in frame
+od = label for output data in frame
+f = characterization function
+params = characterization funct params
+
+return = mse on dataset based on characterization funct
+"""
+def mse(dat, id, od, f, params=()):
+    # id, od not in dat
+    if (id not in dat.columns or od not in dat.columns):
+        raise Exception("column params invalid")
+
+    return (1 / dat[id].size) * ((f(dat[id], params) - dat[od])**2).sum()
+
+# testing
+# lin(2, (1,)) - wrong params works
+# mse(dat, "rar", "SAT", lin, params=(1,2)) - wrong cols works
+
+"""
+Actually doing stuff w/ methods
+"""
+# beginning funct params
+a = 1
+b = 1
+
+# plot funct based on arb params a,b
+df2 = pd.DataFrame({"GPA": dat["GPA"]})
+df2["SAT"] = lin(df2["GPA"], (a, b))
+
+plt.plot(df2["GPA"], df2["SAT"], color="red")
+
+# mse of funct based on params a,b
+print("Original MSE (1,1): ", mse(dat, "GPA", "SAT", lin, params=(a,b)))
+
+"""
+optimization - aka cool shit
+1. train-test split -
+2. optimize_manual
+3. optimize_grad
+4. autograd_funct
+"""
+test = dat.sample(frac = .2, random_state = 43)
+train = dat.drop(index = test.index)
+# print(test)
+# print("-------------")
+# print(train)
+
+"""
+Optimizes parameters for linear funct using manually calculated differentials
+to find the gradient of the loss function (mse) at any point in training data
+"""
+def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr_vec = .000001):
+    # find optimal params
+    params = [1,1]
+
+    da = math.inf
+    db = math.inf
+    it = 1
+    while it <= st_step_lim and math.sqrt(da**2 + db**2) > st_gr_vec:
+        # calculate gradients of loss function with respect to parameters
+        da = 0
+        db = 0
+        n = dat[id].size
+        for i, o in zip(dat[id], dat[od]):
+            da += (2/n)*(params[0] + params[1]*i - o)
+            db += (2*i/n)*(params[0] + params[1]*i - o)
+
+        # modify parameters accordingly
+        params[0] = params[0] - da * alpha
+        params[1] = params[1] - db * alpha
+
+        # for tuning
+        if it % 1000 == 0:
+            print(it, params, mse(dat, id, od, lin, params))
+        
+        it += 1
+
+    return tuple(params), it - 1
+
+# testing out w/ manual diffs :P
+# arb descent hyperparams:
+alpha = .0001
+st_step_lim = 10000
+st_gr_vec = .001
+
+optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+print("----------------")
+print("MSE: ", mse(test, "GPA", "SAT", lin, optimized_params)) # final mse over test data based on descent params
+print("num iterations = ", num_iter) # num iterations to find final params
+
+# plot optimized function:
+df2 = pd.DataFrame({"GPA": dat["GPA"]})
+df2["SAT"] = lin(df2["GPA"], optimized_params)
+
+plt.plot(df2["GPA"], df2["SAT"], color="green")
+
+"""
+Optimize hyperparameter alpha (grad descent step size)
+"""
+def optimize_hyper_alpha(dat, id, od):
+    st_gr_vec = .001 # set gradient accuracy target
+    st_step_lim = 100000 # avoid overflow, but necessary time provided
+
+    alpha = .001 # optimize this (small steps to begin with)
+    least_iter = [math.inf, alpha]
+    while (alpha <= 1):
+        try:
+            params, num_iter = optimize_lin_manual_diffs(dat, id, od, alpha, st_step_lim, st_gr_vec)
+            if num_iter < least_iter[0]:
+                least_iter[0] = num_iter
+                least_iter[1] = alpha
+        except OverflowError:
+            break
+
+        alpha *= 10
+
+    return least_iter
+    
+
+optimize_hyper_alpha(train, "GPA", "SAT")
+
+
+
+
+"""
+Optimizes parameters for any funct using gradients of loss function (mse)
+"""
+def optimize_gen_grad(dat, id, od, f):
+    # find optimal params
+    params = (1,1)
+    mse(dat, id, od, f, params)
+
+    return (0,0)
+
+# plot specifications + legilbility
+plt.xlim(df2["GPA"].min(), df2["GPA"].max())
+plt.xlabel("GPA")
+plt.ylabel("SAT Score")
+plt.title("GPA over SAT Score - Linear Regression")
+plt.show()
