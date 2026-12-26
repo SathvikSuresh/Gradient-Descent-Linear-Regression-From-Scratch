@@ -80,9 +80,13 @@ def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr
     it = 1
     while it <= st_step_lim and math.sqrt(da**2 + db**2) > st_gr_vec:
         # calculate gradients of loss function with respect to parameters
-        # newly vectorized
         da = (2/n)*(params[0] + params[1]*dat[id] - dat[od]).sum()
         db = ((2*dat[id]/n)*(params[0] + params[1]*dat[id] - dat[od])).sum()
+
+        # very large gradient length (alpha too large, and gradient diverged)
+        grad_len = math.sqrt(da**2 + db**2)
+        if not math.isfinite(grad_len):
+            raise OverflowError(f"diverged at step {it} with alpha={alpha}")
 
         # modify parameters accordingly
         params[0] = params[0] - da * alpha
@@ -90,7 +94,7 @@ def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr
 
         # for tuning
         if it % 1000 == 0:
-            print(it, params, mse(dat, id, od, lin, params))
+            print(it, params, mse(dat, id, od, lin, params), grad_len)
         
         it += 1
 
@@ -116,29 +120,40 @@ plt.plot(df2["GPA"], df2["SAT"], color="green")
 """
 Optimize hyperparameter alpha (grad descent step size)
 """
-def optimize_hyper_alpha(dat, id, od):
-    st_gr_vec = .001 # set gradient accuracy target
-    st_step_lim = 100000 # avoid overflow, but necessary time provided
-
+def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
     alpha = .001 # optimize this (small steps to begin with)
     least_iter = [math.inf, alpha]
     while (alpha <= 1):
         try:
+            print("alpha = ", alpha)
             params, num_iter = optimize_lin_manual_diffs(dat, id, od, alpha, st_step_lim, st_gr_vec)
             if num_iter < least_iter[0]:
                 least_iter[0] = num_iter
                 least_iter[1] = alpha
+            print("----------------")
         except OverflowError:
             break
 
-        alpha *= 10
+        alpha += alpha * .07
 
     return least_iter
     
-
+# print("\n\n\n")
+# print("Alpha Optimization Start:")
 # optimize_hyper_alpha(train, "GPA", "SAT")
 
+"""
+optimal alpha (step size) = 0.05794642683453349
+produces the smallest gradient for this training sample after 10000 steps (0.10393866427283116)
+(start alpha = .001, growth rate alpha = 1.07)
+"""
+# train with this step size (alpha)
+alpha = 0.05794642683453349 # optimal found
+st_step_lim = 10000 # 10000 steps, like in optimization process
+st_gr_vec = .001 # desired minima proximity (gradient limit) - unconsidered
 
+# optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+# print(f"%f + %fi", optimized_params[0], optimized_params[1])
 
 
 """
