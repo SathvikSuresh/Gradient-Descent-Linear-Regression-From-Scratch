@@ -98,7 +98,7 @@ def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr
         
         it += 1
 
-    return tuple(params), it - 1
+    return tuple(params), it - 1, math.sqrt(da**2 + db**2)
 
 # testing out w/ manual diffs :P
 # arb descent hyperparams:
@@ -106,10 +106,11 @@ alpha = .0001
 st_step_lim = 10000
 st_gr_vec = .001
 
-optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
 print("----------------")
 print("MSE: ", mse(test, "GPA", "SAT", lin, optimized_params)) # final mse over test data based on descent params
 print("num iterations = ", num_iter) # num iterations to find final params
+print("final gradient length = ", fin_grad_len)
 
 # plot optimized function:
 df2 = pd.DataFrame({"GPA": dat["GPA"]})
@@ -126,7 +127,7 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
     while (alpha <= 1):
         try:
             print("alpha = ", alpha)
-            params, num_iter = optimize_lin_manual_diffs(dat, id, od, alpha, st_step_lim, st_gr_vec)
+            params, num_iter, fin_grad_len = optimize_lin_manual_diffs(dat, id, od, alpha, st_step_lim, st_gr_vec)
             if num_iter < least_iter[0]:
                 least_iter[0] = num_iter
                 least_iter[1] = alpha
@@ -143,12 +144,6 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
 # print("Alpha Optimization Start:")
 # optimize_hyper_alpha(train, "GPA", "SAT")
 
-# TODO get rid of this if necessary
-# optimize alpha based on accuracy gradient target .05
-# print("\n\n\n")
-# print("Alpha Optimization Start:")
-# optimize_hyper_alpha(train, "GPA", "SAT", st_step_lim=100000)
-
 """
 Time-Constrained Optimization (step-size):
 optimal alpha (step size) = 0.05794642683453349
@@ -163,20 +158,35 @@ alpha = 0.05794642683453349 # optimal found
 st_step_lim = 10000 # 10000 steps, like in optimization process
 st_gr_vec = .001 # desired minima proximity (gradient limit) - unconsidered
 
-optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+print("----------------")
 print(f"Optimized line for 10000 iterations: {optimized_params[0]} + {optimized_params[1]}i")
-print("MSE: ", mse(dat, "GPA", "SAT", lin, optimized_params))
+print("MSE: ", mse(test, "GPA", "SAT", lin, optimized_params))
+print("num iterations = ", num_iter) # num iterations to find final params
+print("final gradient length = ", fin_grad_len) # final gradient length
 
 df2 = pd.DataFrame({"GPA": dat["GPA"]})
 df2["SAT"] = lin(df2["GPA"], optimized_params)
 
 plt.plot(df2["GPA"], df2["SAT"], color="orange")
 
-# early attempt at optimizing for gradient accuracy
+# early attempt at optimizing for gradient accuracy - this ended up being the final optimization
 alpha = 0.05794642683453349 # optimal found in 10000 step exercise
 st_step_lim = 100000 # time is no object (until it diverges)
-st_gr_vec = .05 # desired minima proximity (gradient limit)
-optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+st_gr_vec = .001 # desired minima proximity (gradient limit)
+
+print("\n optimize for gradient minimization with newfound alpha:")
+optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+print("----------------")
+print(f"Optimized line for stop gradient <.001: {optimized_params[0]} + {optimized_params[1]}i")
+print("MSE: ", mse(test, "GPA", "SAT", lin, optimized_params)) # final mse over test data based on descent params
+print("num iterations = ", num_iter) # num iterations to find final params
+print("final gradient length = ", fin_grad_len) # final gradient length
+
+df2 = pd.DataFrame({"GPA": dat["GPA"]})
+df2["SAT"] = lin(df2["GPA"], optimized_params)
+
+plt.plot(df2["GPA"], df2["SAT"], color="yellow")
 
 """
 Optimizes parameters for any funct using gradients of loss function (mse)
@@ -193,5 +203,5 @@ plt.xlim(df2["GPA"].min(), df2["GPA"].max())
 plt.xlabel("GPA")
 plt.ylabel("SAT Score")
 plt.title("GPA over SAT Score - Linear Regression")
-plt.legend(["scatter", "start params (1,1)", "alpha=.001", "optimized_alpha=0.0579"])
+plt.legend(["scatter", "start params (1,1)", "alpha=.001", "10k_step_optimized_alpha=0.0579", ".001_accuracy_optimized_alpha"])
 plt.show()
