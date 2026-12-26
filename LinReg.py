@@ -116,6 +116,7 @@ df2 = pd.DataFrame({"GPA": dat["GPA"]})
 df2["SAT"] = lin(df2["GPA"], optimized_params)
 
 plt.plot(df2["GPA"], df2["SAT"], color="green")
+plt.legend([f"arb params=({round(optimized_params[0], 3)},{round(optimized_params[1], 3)}"])
 
 """
 Optimize hyperparameter alpha (grad descent step size)
@@ -143,18 +144,27 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
 # optimize_hyper_alpha(train, "GPA", "SAT")
 
 """
+Time-Constrained Optimization (step-size):
 optimal alpha (step size) = 0.05794642683453349
 produces the smallest gradient for this training sample after 10000 steps (0.10393866427283116)
 (start alpha = .001, growth rate alpha = 1.07)
 """
+print("\n\n\n")
+print("Time-Constrained Optimization (10000 steps)")
+
 # train with this step size (alpha)
 alpha = 0.05794642683453349 # optimal found
 st_step_lim = 10000 # 10000 steps, like in optimization process
 st_gr_vec = .001 # desired minima proximity (gradient limit) - unconsidered
 
-# optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
-# print(f"%f + %fi", optimized_params[0], optimized_params[1])
+optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
+print(f"Optimized line for 10000 iterations: {optimized_params[0]} + {optimized_params[1]}i")
+print("MSE: ", mse(dat, "GPA", "SAT", lin, optimized_params))
 
+df2 = pd.DataFrame({"GPA": dat["GPA"]})
+df2["SAT"] = lin(df2["GPA"], optimized_params)
+
+plt.plot(df2["GPA"], df2["SAT"], color="orange")
 
 """
 Optimizes parameters for any funct using gradients of loss function (mse)
@@ -171,4 +181,5 @@ plt.xlim(df2["GPA"].min(), df2["GPA"].max())
 plt.xlabel("GPA")
 plt.ylabel("SAT Score")
 plt.title("GPA over SAT Score - Linear Regression")
+plt.legend(["scatter", "start params (1,1)", "alpha=.001", "optimized_alpha=0.0579"])
 plt.show()
