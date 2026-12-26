@@ -8,6 +8,7 @@ import pandas as pd
 dat = pd.read_csv("1.01. Simple linear regression.csv");
 # print(dat)
 
+plt.figure()
 plt.scatter(dat["GPA"], dat["SAT"])
 
 """
@@ -146,6 +147,7 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
 
 """
 Time-Constrained Optimization (step-size):
+[This is done because I wasn't relying on the efficiency of using a normalized x-axis here]
 optimal alpha (step size) = 0.05794642683453349
 produces the smallest gradient for this training sample after 10000 steps (0.10393866427283116)
 (start alpha = .001, growth rate alpha = 1.07)
@@ -175,7 +177,7 @@ alpha = 0.05794642683453349 # optimal found in 10000 step exercise
 st_step_lim = 100000 # time is no object (until it diverges)
 st_gr_vec = .001 # desired minima proximity (gradient limit)
 
-print("\n optimize for gradient minimization with newfound alpha:")
+print("\noptimize for gradient minimization with newfound alpha:")
 optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
 print("----------------")
 print(f"Optimized line for stop gradient <.001: {optimized_params[0]} + {optimized_params[1]}i")
@@ -198,10 +200,40 @@ def optimize_gen_grad(dat, id, od, f):
 
     return (0,0)
 
+# plot 1 specifications + legibility
+plt.xlim(df2["GPA"].min(), df2["GPA"].max())
+plt.xlabel("GPA")
+plt.ylabel("SAT Score")
+plt.title("GPA over SAT Score - Linear Regression")
+plt.legend(["scatter", "start params (1,1)", "alpha=.001", "10k_step_optimized_alpha=0.0579", ".001_accuracy_optimized_alpha"])
+plt.savefig("Pre-Standardized Optimization Process")
+
+
+
+
+
+plt.figure()
+"""
+Same process on z-score standardized x-axis
+"""
+# z score scale GPA
+train2 = train.copy()
+train2["GPA"] = (train2["GPA"]-train2["GPA"].mean())/train2["GPA"].std() # z-scoreify
+
+# print("\n\n\n")
+# print("Alpha Optimization For Normalized X-Axis:")
+# least_iter = optimize_hyper_alpha(train2, "GPA", "SAT", st_gr_vec=.001, st_step_lim=10000) # optimize for 10000
+# print(f"num_iter: {least_iter[0]}\nalpha: {least_iter[1]}")
+
+# optimal alpha = 0.5050188016593754 with just 5 iterations :o - z-score standardization is no joke
+
+
+
+
 # plot specifications + legilbility
 plt.xlim(df2["GPA"].min(), df2["GPA"].max())
 plt.xlabel("GPA")
 plt.ylabel("SAT Score")
 plt.title("GPA over SAT Score - Linear Regression")
 plt.legend(["scatter", "start params (1,1)", "alpha=.001", "10k_step_optimized_alpha=0.0579", ".001_accuracy_optimized_alpha"])
-plt.show()
+# plt.show()
