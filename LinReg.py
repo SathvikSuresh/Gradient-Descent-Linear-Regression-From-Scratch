@@ -204,36 +204,62 @@ def optimize_gen_grad(dat, id, od, f):
 plt.xlim(df2["GPA"].min(), df2["GPA"].max())
 plt.xlabel("GPA")
 plt.ylabel("SAT Score")
-plt.title("GPA over SAT Score - Linear Regression")
+plt.title("SAT Score Over GPA - Linear Regression")
 plt.legend(["scatter", "start params (1,1)", "alpha=.001", "10k_step_optimized_alpha=0.0579", ".001_accuracy_optimized_alpha"])
-plt.savefig("Pre-Standardized Optimization Process")
+plt.savefig("figures/Pre-Standardized Optimization Process")
 
 
 
 
 
 plt.figure()
+plt.scatter(dat["GPA"], dat["SAT"])
 """
 Same process on z-score standardized x-axis
 """
 # z score scale GPA
 train2 = train.copy()
-train2["GPA"] = (train2["GPA"]-train2["GPA"].mean())/train2["GPA"].std() # z-scoreify
+mu = train2["GPA"].mean() # mean
+sigma = train2["GPA"].std() # stdev
 
-# print("\n\n\n")
-# print("Alpha Optimization For Normalized X-Axis:")
-# least_iter = optimize_hyper_alpha(train2, "GPA", "SAT", st_gr_vec=.001, st_step_lim=10000) # optimize for 10000
-# print(f"num_iter: {least_iter[0]}\nalpha: {least_iter[1]}")
+train2["GPA"] = (train2["GPA"]-mu)/sigma # z-scoreify
+test2 = test.copy()
+test2["GPA"] = (test2["GPA"]-mu)/sigma # z-scoreify
+
+
+print("\n\n\n")
+print("Alpha Optimization For Normalized X-Axis:")
+least_iter = optimize_hyper_alpha(train2, "GPA", "SAT", st_gr_vec=.001, st_step_lim=10000) # optimize for 10000
+print(f"num_iter: {least_iter[0]}\nnormalized alpha: {least_iter[1]}")
 
 # optimal alpha = 0.5050188016593754 with just 5 iterations :o - z-score standardization is no joke
+# Now, find params based on alpha
+alpha = least_iter[1] # optimal found in optimization process (automatically :o)
+st_step_lim = 100000 # time is no object (until it diverges)
+st_gr_vec = .001 # desired minima proximity (gradient limit)
 
+print("\noptimize for gradient minimization with newfound alpha:")
+optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train2, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
 
+# unz-scoreify a,b for plotting + displaying
+dispb = optimized_params[1] / sigma
+dispa = optimized_params[0] - optimized_params[1]*mu/sigma
 
+print("----------------")
+print(f"Optimized line: {dispa} + {dispb}i")
+print("MSE: ", mse(test, "GPA", "SAT", lin, (dispa, dispb)))
+print("num iterations = ", num_iter) # num iterations to find final params
+print("final gradient length = ", fin_grad_len) # final gradient length
+
+df2 = pd.DataFrame({"GPA": dat["GPA"]})
+df2["SAT"] = lin(df2["GPA"], (dispa, dispb))
+
+plt.plot(df2["GPA"], df2["SAT"], color="yellow")
 
 # plot specifications + legilbility
 plt.xlim(df2["GPA"].min(), df2["GPA"].max())
 plt.xlabel("GPA")
 plt.ylabel("SAT Score")
-plt.title("GPA over SAT Score - Linear Regression")
-plt.legend(["scatter", "start params (1,1)", "alpha=.001", "10k_step_optimized_alpha=0.0579", ".001_accuracy_optimized_alpha"])
-# plt.show()
+plt.title("SAT Score Over GPA - Linear Regression")
+plt.legend(["scatter", "start params (1,1)", "Optimized w/ Standardized GPA"])
+plt.savefig("figures/Standardized Optimization")
