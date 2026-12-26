@@ -116,7 +116,6 @@ df2 = pd.DataFrame({"GPA": dat["GPA"]})
 df2["SAT"] = lin(df2["GPA"], optimized_params)
 
 plt.plot(df2["GPA"], df2["SAT"], color="green")
-plt.legend([f"arb params=({round(optimized_params[0], 3)},{round(optimized_params[1], 3)}"])
 
 """
 Optimize hyperparameter alpha (grad descent step size)
@@ -135,13 +134,20 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
         except OverflowError:
             break
 
-        alpha += alpha * .07
+        alpha *= 1.07
 
     return least_iter
-    
+
+# optimize alpha based on step limit target 10000
 # print("\n\n\n")
 # print("Alpha Optimization Start:")
 # optimize_hyper_alpha(train, "GPA", "SAT")
+
+# TODO get rid of this if necessary
+# optimize alpha based on accuracy gradient target .05
+# print("\n\n\n")
+# print("Alpha Optimization Start:")
+# optimize_hyper_alpha(train, "GPA", "SAT", st_step_lim=100000)
 
 """
 Time-Constrained Optimization (step-size):
@@ -165,6 +171,12 @@ df2 = pd.DataFrame({"GPA": dat["GPA"]})
 df2["SAT"] = lin(df2["GPA"], optimized_params)
 
 plt.plot(df2["GPA"], df2["SAT"], color="orange")
+
+# early attempt at optimizing for gradient accuracy
+alpha = 0.05794642683453349 # optimal found in 10000 step exercise
+st_step_lim = 100000 # time is no object (until it diverges)
+st_gr_vec = .05 # desired minima proximity (gradient limit)
+optimized_params, num_iter = optimize_lin_manual_diffs(train, "GPA", "SAT", alpha, st_step_lim, st_gr_vec)
 
 """
 Optimizes parameters for any funct using gradients of loss function (mse)
