@@ -1,5 +1,6 @@
 """
-
+Fits a line predicting SAT score from GPA, using gradient descent written
+from scratch. Searches for the best learning rate, then trains on raw GPA.
 """
 
 import os
@@ -9,7 +10,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from pathlib import Path
 
-BASE_DIR = Path(__file__).parent
+BASE_DIR = Path(__file__).parent.parent
 DATA_PATH = BASE_DIR / "1.01. Simple linear regression.csv"
 FIG_DIR = BASE_DIR / "figures"
 
@@ -24,49 +25,69 @@ os.makedirs(FIG_DIR, exist_ok=True)
 # load data
 dat = pd.read_csv(DATA_PATH)
 
-"""
-linear characterization function a + bi
-params = (a,b)
-"""
-def lin(i, params=(1,1)):
-    # num params =/= funct params
+def lin(x, params=(1,1)):
+    """
+    linear characterization function a + bx
+
+    params = (a,b)
+    x = input for formula
+
+    return = a + bx
+    """
+
+    # num params != function params
     if (len(params) != 2):
-        raise Exception("# params given =/= # funct params")
+        raise Exception("# params given =/= # function params")
 
-    return params[0] + params[1] * i
+    return params[0] + params[1] * x
 
-"""
-dat = dataframe to operate on
-id = label for input data in frame
-od = label for output data in frame
-f = characterization function
-params = characterization funct params
+def mse(dat, x, y, f, params=()):
+    """
+    return the mse of a given function compared to the y from dat
 
-return = mse on dataset based on characterization funct
-"""
-def mse(dat, id, od, f, params=()):
-    # id, od not in dat
-    if (id not in dat.columns or od not in dat.columns):
+    dat = dataframe to operate on
+    x = label for input data in frame
+    y = label for output data in frame
+    f = characterization function
+    params = characterization funct params
+
+    return = mse on dataset based on characterization function
+    """
+
+    # x, y not in dat
+    if (x not in dat.columns or y not in dat.columns):
         raise Exception("column params invalid")
 
-    return (1 / dat[id].size) * ((f(dat[id], params) - dat[od])**2).sum()
+    return (1 / dat[x].size) * ((f(dat[x], params) - dat[y])**2).sum()
 
-"""
-Optimizes parameters for linear funct using manually calculated differentials
-to find the gradient of the loss function (mse) at any point in training data
-"""
-def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr_vec = .000001, verbose=False):
+
+def optimize_lin_manual_diffs(dat, x, y, alpha=.0001, st_step_lim=10000, st_gr_vec = .000001, verbose=False):
+    """
+    Optimizes parameters for linear function using manually calculated differentials
+    to find the gradient of the loss function (mse) at any point in training data
+
+    dat = data to compare function's mse over
+    x = x label of data
+    y = y label of data
+    alpha = step size (def .0001)
+    st_step_lim = stop step limit (def 10000)
+    st_gr_vec = accuracy stop target for gradient (def .000001)
+    verbose = True to print every 10000th steps, mse, gradient length (def False)
+
+    return = params (a,b), iteration count, stop gradient
+    """
+
     # find optimal params
     params = [1,1]
 
-    n = dat[id].size
+    n = dat[x].size
     da = math.inf
     db = math.inf
     it = 1
     while it <= st_step_lim and math.sqrt(da**2 + db**2) > st_gr_vec:
         # calculate gradients of loss function with respect to parameters
-        da = (2/n)*(params[0] + params[1]*dat[id] - dat[od]).sum()
-        db = ((2*dat[id]/n)*(params[0] + params[1]*dat[id] - dat[od])).sum()
+        da = (2/n)*(params[0] + params[1]*dat[x] - dat[y]).sum()
+        db = ((2*dat[x]/n)*(params[0] + params[1]*dat[x] - dat[y])).sum()
 
         # very large gradient length (alpha too large, and gradient diverged)
         grad_len = math.sqrt(da**2 + db**2)
@@ -79,16 +100,26 @@ def optimize_lin_manual_diffs(dat, id, od, alpha=.0001, st_step_lim=10000, st_gr
 
         # for tuning
         if verbose and it % 1000 == 0:
-            print(it, params, mse(dat, id, od, lin, params), grad_len)
+            print(it, params, mse(dat, x, y, lin, params), grad_len)
         
         it += 1
 
     return tuple(params), it - 1, math.sqrt(da**2 + db**2)
 
 
-def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
+def optimize_hyper_alpha(dat, x, y, st_gr_vec=.1, st_step_lim=10000):
     """
-    Optimize hyperparameter alpha (grad descent step size)
+    Optimize hyperparameter alpha (grad descent step size) based on step limit
+    and gradient vector target by looping to find the iteration that reached
+    the gradient accuracy target the fastest
+
+    dat = data to validate over
+    x = x label of dat
+    y = y label of dat
+    st_step_lim = stop step limit (def 10000)
+    st_gr_vec = accuracy stop target for gradient (def .1)
+
+    return = least_iter [number iterations, alpha]
     """
 
     alpha = .001 # optimize this (small steps to begin with)
@@ -96,7 +127,7 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
     while (alpha <= 1):
         try:
             print("alpha = ", alpha)
-            params, num_iter, fin_grad_len = optimize_lin_manual_diffs(dat, id, od, alpha, st_step_lim, st_gr_vec)
+            params, num_iter, fin_grad_len = optimize_lin_manual_diffs(dat, x, y, alpha, st_step_lim, st_gr_vec)
             if fin_grad_len <= st_gr_vec and num_iter < least_iter[0]:
                 least_iter[0] = num_iter
                 least_iter[1] = alpha
@@ -109,12 +140,17 @@ def optimize_hyper_alpha(dat, id, od, st_gr_vec=.1, st_step_lim=10000):
     return least_iter
 
 def plot_line(x, params, label, color):
-    """Draw the line a + b*i on the given axes."""
+    """a + b*x on the current figure"""
 
     plt.plot(x, lin(x, params), label=label, color=color)
 
 
 def print_helper(test, optimized_params, num_iter, fin_grad_len):
+    """
+    prints the MSE, number iterations, and final gradient length for this
+    descent.
+    """
+
     print("MSE: ", mse(test, X_COL, Y_COL, lin, optimized_params)) # final mse over test data based on descent params
     print("num iterations = ", num_iter) # num iterations to find final params
     print("final gradient length = ", fin_grad_len)
@@ -123,14 +159,14 @@ def main():
     plt.figure()
     plt.scatter(dat[X_COL], dat[Y_COL], label="Students")
 
-    # beginning funct params
+    # beginning function params
     a = 1
     b = 1
 
-    # plot funct based on arb params a,b
+    # plot function based on arb params a,b
     plot_line(dat[X_COL], (a, b), "Starting guess (1, 1)", "red")
 
-    # mse of funct based on params a,b
+    # mse of function based on params a,b
     print("Original MSE (1,1): ", mse(dat, X_COL, Y_COL, lin, params=(a,b)))
 
     """
@@ -171,31 +207,31 @@ def main():
     # train with this step size (alpha)
     alpha = raw_best[1] # optimal found
     st_step_lim = 10000 # 10000 steps, like in optimization process
-    st_gr_vec = .001 # desired minima proximity (gradient limit) - unconsidered
+    st_gr_vec = .001 # desired minima proximity (gradient limit)
 
     optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, X_COL, Y_COL, alpha, st_step_lim, st_gr_vec)
     print("----------------")
-    print(f"Optimized line for 10000 iterations: {optimized_params[0]} + {optimized_params[1]}i")
+    print(f"Optimized line for 10000 iterations: {optimized_params[0]} + {optimized_params[1]}x")
     print_helper(test, optimized_params, num_iter, fin_grad_len)
 
     plot_line(dat[X_COL], optimized_params, "Tuned alpha, 10,000 steps", "orange")
 
-    # early attempt at optimizing for gradient accuracy - this ended up being the final optimization
+    # final run: train until the gradient is below .001
     alpha = raw_best[1] # optimal found in 10000 step exercise
-    st_step_lim = 100000 # time is no object (until it diverges)
+    st_step_lim = 100000 # high - gradient target determines when to stop
     st_gr_vec = .001 # desired minima proximity (gradient limit)
 
     print("\noptimize for gradient minimization with newfound alpha:")
     optimized_params, num_iter, fin_grad_len = optimize_lin_manual_diffs(train, X_COL, Y_COL, alpha, st_step_lim, st_gr_vec)
     print("----------------")
-    print(f"Optimized line for stop gradient <.001: {optimized_params[0]} + {optimized_params[1]}i")
+    print(f"Optimized line for stop gradient <.001: {optimized_params[0]} + {optimized_params[1]}x")
     print_helper(test, optimized_params, num_iter, fin_grad_len)
 
     plot_line(dat[X_COL], optimized_params, "Tuned alpha, gradient < .001", "purple")
 
     # polyfit validation
     polyfit = np.polyfit(train[X_COL], train[Y_COL], 1)
-    print(f"\npolyfit: {polyfit[1]} + {polyfit[0]}i")
+    print(f"\npolyfit: {polyfit[1]} + {polyfit[0]}x")
 
     # plot 1 specifications + legibility
     plt.xlim(dat[X_COL].min(), dat[X_COL].max())
