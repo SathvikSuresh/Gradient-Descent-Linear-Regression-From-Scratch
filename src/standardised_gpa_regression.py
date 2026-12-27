@@ -8,7 +8,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
-from raw_gpa_regression import optimize_hyper_alpha, optimize_lin_manual_diffs, plot_line, print_helper
+from raw_gpa_regression import optimize_hyper_alpha, optimize_lin_manual_diffs, plot_line, print_helper, mse, lin
 from pathlib import Path
 
 BASE_DIR = Path(__file__).parent.parent
@@ -71,6 +71,7 @@ def main():
     # polyfit validation
     polyfit = np.polyfit(train[X_COL], train[Y_COL], 1)
     print(f"\npolyfit: {polyfit[1]} + {polyfit[0]}x") # final comparison based on polyfit
+    print("MSE: ", mse(test, X_COL, Y_COL, lin, (polyfit[1], polyfit[0])))
 
     # plot specifications + legibility
     plt.xlim(dat[X_COL].min(), dat[X_COL].max())

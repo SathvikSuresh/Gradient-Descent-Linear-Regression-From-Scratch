@@ -232,6 +232,7 @@ def main():
     # polyfit validation
     polyfit = np.polyfit(train[X_COL], train[Y_COL], 1)
     print(f"\npolyfit: {polyfit[1]} + {polyfit[0]}x")
+    print("MSE: ", mse(test, X_COL, Y_COL, lin, (polyfit[1], polyfit[0])))
 
     # plot 1 specifications + legibility
     plt.xlim(dat[X_COL].min(), dat[X_COL].max())
