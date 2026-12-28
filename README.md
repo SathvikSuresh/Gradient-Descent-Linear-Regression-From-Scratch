@@ -20,7 +20,8 @@ Both runs stop when gradient length drops below 0.001, and both are very similar
 | Slope (b) | 300.879 | 300.841 | 300.841 |
 | Test MSE | 11,541.7 | 11,540.2 | 11,540.2 |
 
-![Fitted Line Over Student Data](figures/standardized_gpa.png)
+![Fitted Line Over Student Data With Unchanged X-axis](figures/raw_gpa.png)
+![Fitted Line Over Student Data With Standardized X-axis](figures/standardized_gpa.png)
 
 Both runs used the same gradient size parameter, but the standardised run landed closer to the exact
 polyfit answer. The difference in test MSE is negligible.
